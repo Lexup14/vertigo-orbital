@@ -2,15 +2,28 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b0710">
 <title>Vértigo Orbital</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Vértigo">
 <meta name="claude:search" content="Vértigo Orbital es un shooter arcade en 3D de vuelo a alta velocidad para navegador, en PC y móvil, con una intro cinemática subtitulada sobre una venganza tras la destrucción de un planeta. Pilotas un interceptor a ras de suelo por cañones de tres planetas, entras en túneles con compuertas giratorias y derrotas a un jefe en cada misión. Tiene fijación de blanco automática, banda sonora sintetizada, sombras, brillo neón y controles de teclado, ratón y táctiles. Juego de naves espacial al estilo de los clásicos de disparos de los noventa.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Exo+2:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="fonts/fonts.css">
 <style>
 :root{--ink:#f6efe4;--acc:#ff6a3d;--acc2:#5ef2ff;--panel:rgba(16,10,24,.8);color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body.rot{position:fixed;left:0;top:0;transform-origin:0 0;transform:rotate(90deg) translateY(-100%)}
+body{--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+body.rot{--sl:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-left,0px)}
+#hud,#touch{inset:var(--st) var(--sr) var(--sb) var(--sl)!important}
+#panel{padding-left:calc(clamp(16px,calc(4*var(--vw,1vw)),48px) + var(--sl))!important;padding-right:calc(clamp(16px,calc(4*var(--vw,1vw)),48px) + var(--sr))!important;padding-bottom:calc(clamp(16px,calc(4*var(--vw,1vw)),48px) + var(--sb))!important;padding-top:calc(clamp(16px,calc(4*var(--vw,1vw)),48px) + var(--st))!important}
+#cine #skip{right:calc(16px + var(--sr))}#cine #subs{max-width:calc(100% - 32px - var(--sl) - var(--sr))}
+.inst{margin-top:10px;font-size:14px;opacity:.9}.inst b{color:var(--acc)}
 html,body{margin:0;height:100%;background:#000;overflow:hidden;color:var(--ink);font:16px/1.5 'Exo 2',system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
 button{font:600 16px 'Chakra Petch',system-ui,sans-serif;color:inherit;cursor:pointer}
@@ -121,7 +134,7 @@ p{margin:0 0 14px;max-width:62ch}
 @media(prefers-reduced-motion:reduce){#msg,.bar i,#subs,#ctitle{transition:none}}
 </style>
 <script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"}}
+{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}
 </script>
 </head>
 <body>
@@ -264,7 +277,7 @@ function applyRot(){ROT=isTouch&&innerWidth<innerHeight;const b=document.body;b.
 // pantalla completa + horizontal: se pide en cada toque mientras no esté activa (si el navegador la permite)
 let fsBlocked=false,fsWant=false,fsFail=0;const fsEl=document.documentElement,fsOK=()=>!!(fsEl.requestFullscreen||fsEl.webkitRequestFullscreen)&&(document.fullscreenEnabled??document.webkitFullscreenEnabled??true);
 const fsOn=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
-function goFS(){if(fsBlocked||fsOn()||!fsOK())return;try{const r=(fsEl.requestFullscreen?fsEl.requestFullscreen({navigationUI:'hide'}):fsEl.webkitRequestFullscreen());
+function goFS(){if(fsBlocked||fsOn()||!fsOK()||isApp())return;try{const r=(fsEl.requestFullscreen?fsEl.requestFullscreen({navigationUI:'hide'}):fsEl.webkitRequestFullscreen());
   const lock=()=>{try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}};
   if(r&&r.then)r.then(()=>{fsFail=0;lock()},()=>{if(++fsFail>=2)fsBlocked=true});else lock()}catch(e){fsBlocked=true}}
 addEventListener('pointerup',()=>{if(fsWant)goFS()},true);addEventListener('keyup',e=>{if(fsWant&&e.key!=='Escape')goFS()},true);
@@ -1568,8 +1581,8 @@ function msg(t,sub='',dur=2.2){const m=$('msg');m.textContent=t;if(sub){const s=
 function doFlash(o){const f=$('flash');f.style.transition='none';f.style.opacity=o;requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.transition='opacity .9s';f.style.opacity=0}))}
 
 /* ================= pantallas ================= */
-const panel=$('panel');
-function show(html,mode='center'){panel.innerHTML=html;panel.hidden=false;panel.className=mode;$('hud').hidden=true;$('touch').hidden=true;$('lock').hidden=true;const b=panel.querySelector('.btn');if(b&&!isTouch)b.focus({preventScroll:true})}
+const panel=$('panel');let onMain=false;
+function show(html,mode='center'){onMain=false;panel.innerHTML=html;panel.hidden=false;panel.className=mode;$('hud').hidden=true;$('touch').hidden=true;$('lock').hidden=true;const b=panel.querySelector('.btn');if(b&&!isTouch)b.focus({preventScroll:true})}
 function hidePanel(){panel.hidden=true;panel.innerHTML='';$('hud').hidden=false;$('touch').hidden=!isTouch;$('tFire').hidden=save.auto&&save.assist;$('tSpec').hidden=!save.special||G.mode==='tt';$('spBox').hidden=!save.special||G.mode==='tt';$('ttBox').hidden=G.mode!=='tt'}
 const qName={alto:'Gráficos: alto',medio:'Gráficos: medio',bajo:'Gráficos: bajo'};
 function optRow(help='help'){return `<div class="row"><button class="btn ghost sm" data-a="quality">${qName[save.quality]}</button><button class="btn ghost sm" data-a="assist">${assistTxt()}</button><button class="btn ghost sm" data-a="auto">${autoTxt()}</button><button class="btn ghost sm" data-a="mute">${save.muted?'Sonido: no':'Sonido: sí'}</button><button class="btn ghost sm" data-a="${help}">Controles</button></div>`}
@@ -1579,11 +1592,19 @@ function showStart(){
   G.state='menu';startLevel(0,true);
   show(`<div class="card"><h1>Vértigo Orbital</h1><p class="note" style="margin:0 auto 6px">Activa el sonido · ${isTouch?'Pantalla táctil':'Teclado y ratón'}</p><div class="row"><button class="btn big" data-a="begin">Pulsa para empezar</button></div></div>`,'start');
 }
+// instalación como app (solo cuando la página trae manifest: versión app, no el enlace del navegador)
+let instEvt=null;const reMenu=()=>{if(onMain&&G.state==='menu'&&!panel.hidden)showMenu()};const isApp=()=>matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches||navigator.standalone===true;
+const hasManifest=()=>!!document.querySelector('link[rel=manifest]');
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;reMenu()});
+addEventListener('appinstalled',()=>{instEvt=null;reMenu()});
+const instBtn=()=>instEvt&&!isApp()?'<button class="btn" data-a="install">Instalar app</button>':'';
+const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const iosHint=()=>hasManifest()&&isIOS&&!isApp()?'<p class="inst">Para instalarlo en iPhone: pulsa <b>Compartir</b> (el cuadrado con la flecha) y luego <b>Añadir a pantalla de inicio</b>. Ábrelo desde el icono.</p>':'';
 function showMenu(){
   G.mode='camp';G.state='menu';startLevel(0,true);music.set('menu');music.intensity=0;
   show(`<div class="card"><h1>Vértigo Orbital</h1><p>${STORY}</p>
-  <div class="row"><button class="btn" data-a="new">Despegar</button><button class="btn ghost" data-a="hangar">Hangar</button><button class="btn ghost" data-a="tt">Contrarreloj</button><button class="btn ghost" data-a="intro">Ver intro</button></div>${lvButtons()}${optRow()}
-  <p class="note" style="margin-top:12px">Récord: ${fmt(save.best)} puntos · Créditos: ${fmt(save.credits)} · Finales descubiertos: ${save.endings.length} de 4</p></div>`,'');
+  <div class="row"><button class="btn" data-a="new">Despegar</button><button class="btn ghost" data-a="hangar">Hangar</button><button class="btn ghost" data-a="tt">Contrarreloj</button><button class="btn ghost" data-a="intro">Ver intro</button>${instBtn()}</div>${iosHint()}${lvButtons()}${optRow()}
+  <p class="note" style="margin-top:12px">Récord: ${fmt(save.best)} puntos · Créditos: ${fmt(save.credits)} · Finales descubiertos: ${save.endings.length} de 4</p></div>`,'');onMain=true
 }
 function showBrief(i){
   if(i>=2&&!save.choice.a)return showChoice('a',i);
@@ -1652,6 +1673,7 @@ function gameOver(){
 function begin(){G.mode='camp';audio();startLevel(G.level);applyUpgrades();G.shield=G.maxShield;G.missiles=Math.max(G.missiles,5+3*upL('misil')+(save.choice.a==='flota'&&G.level>=2?4:0));G.spE=50;G.state='play';hidePanel();music.duck(false);music.set(LEVELS[G.level].space?'boss':'lv'+Math.min(2,G.level));music.intensity=1;msg(LEVELS[G.level].name,LEVELS[G.level].sub,2.4)}
 panel.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;audio();const a=b.dataset.a;
+  if(a==='install'&&instEvt){const e=instEvt;instEvt=null;e.prompt();e.userChoice.finally(reMenu);return}
   if(a==='begin'){fsWant=true;goFS()}
   if(a==='begin'||a==='intro')playIntro();
   else if(a==='new'){G.score=0;G.laser=1;G.missiles=5;save.choice={};persist();showBrief(0)}
@@ -1845,5 +1867,6 @@ hot?.ready?hot.ready(boot):boot(hot?.data??{});
 <script>
 setTimeout(()=>{const l=document.getElementById('load');if(l&&!l.hidden)l.textContent='No se pudo cargar el motor 3D. Revisa tu conexión y recarga la página.'},15000);
 </script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </body>
 </html>
